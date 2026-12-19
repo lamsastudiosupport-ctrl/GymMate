@@ -1,0 +1,434 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record containing PII and personal preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bio": { "type": "string", "maxLength": 280 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "fitnessGoal": { "type": "string", "enum": ["build_muscle", "lose_fat", "increase_strength", "improve_endurance", "general_fitness"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "athlete"] },
+        "weightUnit": { "type": "string", "enum": ["kg", "lbs"] },
+        "defaultRestSeconds": { "type": "number" },
+        "isPublicProfile": { "type": "boolean" },
+        "shareWorkoutsDefault": { "type": "boolean" },
+        "showOnGlobalLeaderboard": { "type": "boolean" },
+        "notifyFriendRequests": { "type": "boolean" },
+        "notifyCompetitions": { "type": "boolean" },
+        "notifyAchievements": { "type": "boolean" },
+        "profileCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "username", "usernameLower", "displayName", "fitnessGoal", "experienceLevel", "weightUnit", "isPublicProfile", "profileCompleted", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public-facing athlete profile and leaderboard summary without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bio": { "type": "string", "maxLength": 280 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "fitnessGoal": { "type": "string", "enum": ["build_muscle", "lose_fat", "increase_strength", "improve_endurance", "general_fitness"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "athlete"] },
+        "isPublic": { "type": "boolean" },
+        "showOnGlobalLeaderboard": { "type": "boolean" },
+        "totalWorkouts": { "type": "number" },
+        "totalVolume": { "type": "number" },
+        "totalDurationSeconds": { "type": "number" },
+        "currentStreak": { "type": "number" },
+        "longestStreak": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "weeklyWorkouts": { "type": "number" },
+        "weeklyVolume": { "type": "number" },
+        "monthlyWorkouts": { "type": "number" },
+        "monthlyVolume": { "type": "number" },
+        "badgesCount": { "type": "number" },
+        "lastWorkoutDay": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "usernameLower", "displayName", "fitnessGoal", "experienceLevel", "isPublic", "showOnGlobalLeaderboard", "totalWorkouts", "totalVolume", "xp", "level", "createdAt", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique username reservation mapping lowercase handle to user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Recorded gym workout session with exercises, sets, volume, and duration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "routineId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 500 },
+        "dayKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "durationSeconds": { "type": "number" },
+        "totalVolume": { "type": "number" },
+        "totalSets": { "type": "number" },
+        "totalReps": { "type": "number" },
+        "exerciseCount": { "type": "number" },
+        "prsCount": { "type": "number" },
+        "xpEarned": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "exerciseIds": { "type": "array" },
+        "exercises": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dayKey", "durationSeconds", "totalVolume", "totalSets", "totalReps", "exerciseCount", "prsCount", "xpEarned", "isPublic", "exerciseIds", "exercises", "createdAt"]
+    },
+    "WorkoutRoutine": {
+      "title": "WorkoutRoutine",
+      "description": "Reusable custom workout routine template.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "targetMuscles": { "type": "array" },
+        "exercises": { "type": "array" },
+        "estimatedMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "targetMuscles", "exercises", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "PersonalRecord": {
+      "title": "PersonalRecord",
+      "description": "User's best recorded lift for a specific exercise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exerciseId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exerciseName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "maxWeight": { "type": "number" },
+        "bestReps": { "type": "number" },
+        "bestVolume": { "type": "number" },
+        "estimated1RM": { "type": "number" },
+        "workoutId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "exerciseId", "exerciseName", "maxWeight", "bestReps", "bestVolume", "estimated1RM", "workoutId", "updatedAt"]
+    },
+    "CustomExercise": {
+      "title": "CustomExercise",
+      "description": "User-created exercise added to their personal library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "muscleGroup": { "type": "string", "enum": ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Legs", "Abs", "Full Body"] },
+        "equipment": { "type": "string", "maxLength": 60 },
+        "instructions": { "type": "string", "maxLength": 600 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "muscleGroup", "equipment", "instructions", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Directed friend request between two users.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "fromDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fromAvatarUrl": { "type": "string", "maxLength": 500 },
+        "toUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "toDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "fromUsername", "fromDisplayName", "toUsername", "toDisplayName", "status", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Mutual friendship link between two athletes.",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array" },
+        "userA": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userB": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["users", "userA", "userB", "createdAt"]
+    },
+    "ActivityPost": {
+      "title": "ActivityPost",
+      "description": "Shared workout post in the social feed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "workoutId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workoutTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "durationSeconds": { "type": "number" },
+        "totalVolume": { "type": "number" },
+        "totalSets": { "type": "number" },
+        "prsCount": { "type": "number" },
+        "caption": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 400 },
+        "visibility": { "type": "string", "enum": ["public", "friends"] },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorUsername", "authorDisplayName", "workoutId", "workoutTitle", "durationSeconds", "totalVolume", "totalSets", "prsCount", "caption", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Single like from a user on an activity post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on an activity post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorUsername", "authorDisplayName", "text", "createdAt"]
+    },
+    "Competition": {
+      "title": "Competition",
+      "description": "Private or public fitness challenge with clear scoring rules.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "type": { "type": "string", "enum": ["consistency", "workouts", "strength", "volume", "weekly", "monthly"] },
+        "fitnessGoal": { "type": "string", "enum": ["all", "build_muscle", "lose_fat", "increase_strength", "improve_endurance", "general_fitness"] },
+        "goalTarget": { "type": "number" },
+        "targetExerciseId": { "type": "string", "maxLength": 80 },
+        "targetExerciseName": { "type": "string", "maxLength": 80 },
+        "rulesSummary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["upcoming", "active", "completed"] },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "participantCount": { "type": "number" },
+        "maxParticipants": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "creatorId", "creatorUsername", "visibility", "type", "fitnessGoal", "goalTarget", "rulesSummary", "status", "startDate", "endDate", "participantCount", "maxParticipants", "createdAt", "updatedAt"]
+    },
+    "CompetitionParticipant": {
+      "title": "CompetitionParticipant",
+      "description": "Participant record and live calculated score inside a competition.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "competitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "score": { "type": "number" },
+        "workoutsLogged": { "type": "number" },
+        "workoutDays": { "type": "array" },
+        "totalVolume": { "type": "number" },
+        "baselineLift": { "type": "number" },
+        "bestLift": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "competitionId", "username", "displayName", "score", "workoutsLogged", "workoutDays", "totalVolume", "baselineLift", "bestLift", "joinedAt", "updatedAt"]
+    },
+    "CompetitionScoreLog": {
+      "title": "CompetitionScoreLog",
+      "description": "Immutable anti-cheat log preventing duplicate workout submissions in a competition.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "competitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workoutId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deltaScore": { "type": "number" },
+        "workoutVolume": { "type": "number" },
+        "workoutDayKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "bestExerciseWeight": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "competitionId", "workoutId", "deltaScore", "workoutVolume", "workoutDayKey", "bestExerciseWeight", "createdAt"]
+    },
+    "CompetitionInvite": {
+      "title": "CompetitionInvite",
+      "description": "Invitation for a user to join a private competition.",
+      "type": "object",
+      "properties": {
+        "competitionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "competitionTitle": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "competitionType": { "type": "string", "enum": ["consistency", "workouts", "strength", "volume", "weekly", "monthly"] },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["competitionId", "competitionTitle", "competitionType", "fromUid", "fromUsername", "toUid", "status", "createdAt", "updatedAt"]
+    },
+    "UserAchievement": {
+      "title": "UserAchievement",
+      "description": "Earned achievement badge stored under the user's account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "achievementId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "xpReward": { "type": "number" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "achievementId", "title", "description", "xpReward", "unlockedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification delivered to a specific recipient.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUsername": { "type": "string", "maxLength": 24 },
+        "type": { "type": "string", "enum": ["friend_request", "friend_accepted", "competition_invite", "competition_starting", "competition_result", "friend_workout", "achievement", "personal_record"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "senderUid", "type", "title", "body", "read", "createdAt"]
+    },
+    "HealthMetric": {
+      "title": "HealthMetric",
+      "description": "Daily health telemetry synced from Google Fit or Apple Health export.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "steps": { "type": "number" },
+        "restingHeartRate": { "type": "number" },
+        "activeCalories": { "type": "number" },
+        "source": { "type": "string", "enum": ["google_fit", "apple_health", "manual"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dayKey", "steps", "restingHeartRate", "activeCalories", "source", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account data including email and preferences."
+    },
+    "/users/{userId}/personalRecords/{exerciseId}": {
+      "schema": { "$ref": "#/entities/PersonalRecord" },
+      "description": "User's personal records per exercise."
+    },
+    "/users/{userId}/customExercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/CustomExercise" },
+      "description": "Custom exercises authored by the user."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/UserAchievement" },
+      "description": "Achievements unlocked by the user."
+    },
+    "/users/{userId}/healthMetrics/{dayKey}": {
+      "schema": { "$ref": "#/entities/HealthMetric" },
+      "description": "Daily steps, resting heart rate, and active calorie burn."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public athlete profile and leaderboard metrics."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique lowercase username registry."
+    },
+    "/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "Completed workout sessions."
+    },
+    "/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/WorkoutRoutine" },
+      "description": "Custom user workout routines and templates."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Pending and resolved friend requests."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Mutual friendships between users."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/ActivityPost" },
+      "description": "Shared workout activity posts."
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Likes on an activity post."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments on an activity post."
+    },
+    "/competitions/{competitionId}": {
+      "schema": { "$ref": "#/entities/Competition" },
+      "description": "Private and public fitness competitions."
+    },
+    "/competitions/{competitionId}/participants/{userId}": {
+      "schema": { "$ref": "#/entities/CompetitionParticipant" },
+      "description": "Participants and live scores in a competition."
+    },
+    "/competitions/{competitionId}/scoreLogs/{workoutId}": {
+      "schema": { "$ref": "#/entities/CompetitionScoreLog" },
+      "description": "Immutable anti-cheat score submission log tied to a real workout ID."
+    },
+    "/competitionInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/CompetitionInvite" },
+      "description": "Invitations to private competitions."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    }
+  }
+}

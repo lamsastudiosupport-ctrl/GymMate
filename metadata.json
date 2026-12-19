@@ -1,0 +1,6 @@
+{
+  "name": "GymMate",
+  "description": "Train Hard. Track Progress. Compete Together. A social fitness tracking and competition platform.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

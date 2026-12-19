@@ -1,0 +1,914 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'username', 'usernameLower', 'displayName',
+          'bio', 'avatarUrl', 'fitnessGoal', 'experienceLevel', 'weightUnit',
+          'defaultRestSeconds', 'isPublicProfile', 'shareWorkoutsDefault',
+          'showOnGlobalLeaderboard', 'notifyFriendRequests', 'notifyCompetitions',
+          'notifyAchievements', 'profileCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'username', 'usernameLower', 'displayName',
+          'bio', 'avatarUrl', 'fitnessGoal', 'experienceLevel', 'weightUnit',
+          'defaultRestSeconds', 'isPublicProfile', 'shareWorkoutsDefault',
+          'showOnGlobalLeaderboard', 'notifyFriendRequests', 'notifyCompetitions',
+          'notifyAchievements', 'profileCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
+        && data.username.matches('^[a-zA-Z0-9_]+$')
+        && data.usernameLower is string && data.usernameLower.size() >= 3 && data.usernameLower.size() <= 24
+        && data.usernameLower.matches('^[a-z0-9_]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 280
+        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.fitnessGoal in ['build_muscle', 'lose_fat', 'increase_strength', 'improve_endurance', 'general_fitness']
+        && data.experienceLevel in ['beginner', 'intermediate', 'advanced', 'athlete']
+        && data.weightUnit in ['kg', 'lbs']
+        && data.defaultRestSeconds is number && data.defaultRestSeconds >= 15 && data.defaultRestSeconds <= 600
+        && data.isPublicProfile is bool
+        && data.shareWorkoutsDefault is bool
+        && data.showOnGlobalLeaderboard is bool
+        && data.notifyFriendRequests is bool
+        && data.notifyCompetitions is bool
+        && data.notifyAchievements is bool
+        && data.profileCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'usernameLower', 'displayName', 'bio', 'avatarUrl',
+          'fitnessGoal', 'experienceLevel', 'isPublic', 'showOnGlobalLeaderboard',
+          'totalWorkouts', 'totalVolume', 'totalDurationSeconds', 'currentStreak',
+          'longestStreak', 'xp', 'level', 'weeklyWorkouts', 'weeklyVolume',
+          'monthlyWorkouts', 'monthlyVolume', 'badgesCount', 'lastWorkoutDay',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'usernameLower', 'displayName', 'bio', 'avatarUrl',
+          'fitnessGoal', 'experienceLevel', 'isPublic', 'showOnGlobalLeaderboard',
+          'totalWorkouts', 'totalVolume', 'totalDurationSeconds', 'currentStreak',
+          'longestStreak', 'xp', 'level', 'weeklyWorkouts', 'weeklyVolume',
+          'monthlyWorkouts', 'monthlyVolume', 'badgesCount', 'lastWorkoutDay',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
+        && data.username.matches('^[a-zA-Z0-9_]+$')
+        && data.usernameLower is string && data.usernameLower.size() >= 3 && data.usernameLower.size() <= 24
+        && data.usernameLower.matches('^[a-z0-9_]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 280
+        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.fitnessGoal in ['build_muscle', 'lose_fat', 'increase_strength', 'improve_endurance', 'general_fitness']
+        && data.experienceLevel in ['beginner', 'intermediate', 'advanced', 'athlete']
+        && data.isPublic is bool
+        && data.showOnGlobalLeaderboard is bool
+        && data.totalWorkouts is number && data.totalWorkouts >= 0 && data.totalWorkouts <= 100000
+        && data.totalVolume is number && data.totalVolume >= 0 && data.totalVolume <= 500000000
+        && data.totalDurationSeconds is number && data.totalDurationSeconds >= 0 && data.totalDurationSeconds <= 500000000
+        && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 5000
+        && data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 5000
+        && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && data.weeklyWorkouts is number && data.weeklyWorkouts >= 0 && data.weeklyWorkouts <= 100
+        && data.weeklyVolume is number && data.weeklyVolume >= 0 && data.weeklyVolume <= 5000000
+        && data.monthlyWorkouts is number && data.monthlyWorkouts >= 0 && data.monthlyWorkouts <= 500
+        && data.monthlyVolume is number && data.monthlyVolume >= 0 && data.monthlyVolume <= 20000000
+        && data.badgesCount is number && data.badgesCount >= 0 && data.badgesCount <= 200
+        && data.lastWorkoutDay is string && data.lastWorkoutDay.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
+        && data.username.matches('^[a-zA-Z0-9_]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkoutSession(data) {
+      return data.keys().hasAll([
+          'userId', 'routineId', 'title', 'notes', 'dayKey', 'durationSeconds',
+          'totalVolume', 'totalSets', 'totalReps', 'exerciseCount', 'prsCount',
+          'xpEarned', 'isPublic', 'exerciseIds', 'exercises', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'routineId', 'title', 'notes', 'description', 'dayKey', 'durationSeconds',
+          'totalVolume', 'totalSets', 'totalReps', 'exerciseCount', 'prsCount',
+          'xpEarned', 'isPublic', 'exerciseIds', 'exercises', 'createdAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.routineId is string && data.routineId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.notes is string && data.notes.size() <= 500
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.durationSeconds is number && data.durationSeconds >= 30 && data.durationSeconds <= 21600
+        && data.totalVolume is number && data.totalVolume >= 0 && data.totalVolume <= 250000
+        && data.totalSets is number && data.totalSets >= 1 && data.totalSets <= 200
+        && data.totalReps is number && data.totalReps >= 1 && data.totalReps <= 2000
+        && data.exerciseCount is number && data.exerciseCount >= 1 && data.exerciseCount <= 30
+        && data.prsCount is number && data.prsCount >= 0 && data.prsCount <= 30
+        && data.xpEarned is number && data.xpEarned >= 10 && data.xpEarned <= 1000
+        && data.isPublic is bool
+        && data.exerciseIds is list && data.exerciseIds.size() >= 1 && data.exerciseIds.size() <= 30
+        && data.exerciseIds[0] is string
+        && data.exercises is list && data.exercises.size() >= 1 && data.exercises.size() <= 30
+        && data.exercises[0] is map
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkoutRoutine(data) {
+      return data.keys().hasAll([
+          'userId', 'name', 'description', 'targetMuscles', 'exercises',
+          'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'description', 'targetMuscles', 'exercises',
+          'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.targetMuscles is list && data.targetMuscles.size() >= 1 && data.targetMuscles.size() <= 10
+        && data.targetMuscles[0] is string
+        && data.exercises is list && data.exercises.size() >= 1 && data.exercises.size() <= 25
+        && data.exercises[0] is map
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonalRecord(data) {
+      return data.keys().hasAll([
+          'userId', 'exerciseId', 'exerciseName', 'maxWeight', 'bestReps',
+          'bestVolume', 'estimated1RM', 'workoutId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'exerciseId', 'exerciseName', 'maxWeight', 'bestReps',
+          'bestVolume', 'estimated1RM', 'workoutId', 'description', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.exerciseId) && data.exerciseId.size() <= 80
+        && data.exerciseName is string && data.exerciseName.size() >= 1 && data.exerciseName.size() <= 80
+        && data.maxWeight is number && data.maxWeight >= 0 && data.maxWeight <= 1000
+        && data.bestReps is number && data.bestReps >= 1 && data.bestReps <= 500
+        && data.bestVolume is number && data.bestVolume >= 0 && data.bestVolume <= 100000
+        && data.estimated1RM is number && data.estimated1RM >= 0 && data.estimated1RM <= 1500
+        && isValidId(data.workoutId)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomExercise(data) {
+      return data.keys().hasAll(['userId', 'name', 'muscleGroup', 'equipment', 'instructions', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'name', 'muscleGroup', 'equipment', 'instructions', 'description', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.muscleGroup in ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Abs', 'Full Body']
+        && data.equipment is string && data.equipment.size() >= 1 && data.equipment.size() <= 60
+        && data.instructions is string && data.instructions.size() >= 1 && data.instructions.size() <= 600
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAchievement(data) {
+      return data.keys().hasAll(['userId', 'achievementId', 'title', 'description', 'xpReward', 'unlockedAt'])
+        && data.keys().hasOnly(['userId', 'achievementId', 'title', 'description', 'xpReward', 'unlockedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.achievementId) && data.achievementId.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.xpReward is number && data.xpReward >= 10 && data.xpReward <= 2000
+        && data.unlockedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+          'fromUid', 'toUid', 'fromUsername', 'fromDisplayName', 'fromAvatarUrl',
+          'toUsername', 'toDisplayName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromUsername', 'fromDisplayName', 'fromAvatarUrl',
+          'toUsername', 'toDisplayName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.fromUsername is string && data.fromUsername.size() >= 3 && data.fromUsername.size() <= 24
+        && data.fromDisplayName is string && data.fromDisplayName.size() >= 1 && data.fromDisplayName.size() <= 60
+        && data.fromAvatarUrl is string && data.fromAvatarUrl.size() <= 500
+        && data.toUsername is string && data.toUsername.size() >= 3 && data.toUsername.size() <= 24
+        && data.toDisplayName is string && data.toDisplayName.size() >= 1 && data.toDisplayName.size() <= 60
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['users', 'userA', 'userB', 'createdAt'])
+        && data.keys().hasOnly(['users', 'userA', 'userB', 'createdAt'])
+        && data.users is list && data.users.size() == 2
+        && data.users[0] is string && data.users[1] is string
+        && isValidId(data.userA) && isValidId(data.userB)
+        && data.userA != data.userB
+        && data.userA in data.users && data.userB in data.users
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityPost(data) {
+      return data.keys().hasAll([
+          'userId', 'authorUsername', 'authorDisplayName', 'authorAvatarUrl',
+          'workoutId', 'workoutTitle', 'durationSeconds', 'totalVolume', 'totalSets',
+          'prsCount', 'caption', 'visibility', 'likesCount', 'commentsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'authorUsername', 'authorDisplayName', 'authorAvatarUrl',
+          'workoutId', 'workoutTitle', 'durationSeconds', 'totalVolume', 'totalSets',
+          'prsCount', 'caption', 'description', 'visibility', 'likesCount', 'commentsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.authorUsername is string && data.authorUsername.size() >= 3 && data.authorUsername.size() <= 24
+        && data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 60
+        && data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 500
+        && isValidId(data.workoutId)
+        && data.workoutTitle is string && data.workoutTitle.size() >= 1 && data.workoutTitle.size() <= 100
+        && data.durationSeconds is number && data.durationSeconds >= 30 && data.durationSeconds <= 21600
+        && data.totalVolume is number && data.totalVolume >= 0 && data.totalVolume <= 250000
+        && data.totalSets is number && data.totalSets >= 1 && data.totalSets <= 200
+        && data.prsCount is number && data.prsCount >= 0 && data.prsCount <= 30
+        && data.caption is string && data.caption.size() <= 400
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.visibility in ['public', 'friends']
+        && data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 1000000
+        && data.commentsCount is number && data.commentsCount >= 0 && data.commentsCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostLike(data) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPostComment(data) {
+      return data.keys().hasAll(['userId', 'authorUsername', 'authorDisplayName', 'authorAvatarUrl', 'text', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'authorUsername', 'authorDisplayName', 'authorAvatarUrl', 'text', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.authorUsername is string && data.authorUsername.size() >= 3 && data.authorUsername.size() <= 24
+        && data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 60
+        && data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 500
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompetition(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'creatorId', 'creatorUsername', 'visibility',
+          'type', 'fitnessGoal', 'goalTarget', 'targetExerciseId', 'targetExerciseName',
+          'rulesSummary', 'status', 'startDate', 'endDate', 'participantCount',
+          'maxParticipants', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'creatorId', 'creatorUsername', 'visibility',
+          'type', 'fitnessGoal', 'goalTarget', 'targetExerciseId', 'targetExerciseName',
+          'rulesSummary', 'status', 'startDate', 'endDate', 'participantCount',
+          'maxParticipants', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 400
+        && isValidId(data.creatorId)
+        && data.creatorUsername is string && data.creatorUsername.size() >= 3 && data.creatorUsername.size() <= 24
+        && data.visibility in ['public', 'private']
+        && data.type in ['consistency', 'workouts', 'strength', 'volume', 'weekly', 'monthly']
+        && data.fitnessGoal in ['all', 'build_muscle', 'lose_fat', 'increase_strength', 'improve_endurance', 'general_fitness']
+        && data.goalTarget is number && data.goalTarget >= 1 && data.goalTarget <= 10000000
+        && data.targetExerciseId is string && data.targetExerciseId.size() <= 80
+        && data.targetExerciseName is string && data.targetExerciseName.size() <= 80
+        && data.rulesSummary is string && data.rulesSummary.size() >= 5 && data.rulesSummary.size() <= 400
+        && data.status in ['upcoming', 'active', 'completed']
+        && data.startDate is timestamp
+        && data.endDate is timestamp
+        && data.endDate > data.startDate
+        && data.participantCount is number && data.participantCount >= 0 && data.participantCount <= 5000
+        && data.maxParticipants is number && data.maxParticipants >= 2 && data.maxParticipants <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompetitionParticipant(data) {
+      return data.keys().hasAll([
+          'userId', 'competitionId', 'username', 'displayName', 'avatarUrl',
+          'score', 'workoutsLogged', 'workoutDays', 'totalVolume',
+          'baselineLift', 'bestLift', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'competitionId', 'username', 'displayName', 'avatarUrl',
+          'score', 'workoutsLogged', 'workoutDays', 'totalVolume',
+          'baselineLift', 'bestLift', 'joinedAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.competitionId)
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 24
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.score is number && data.score >= 0 && data.score <= 50000000
+        && data.workoutsLogged is number && data.workoutsLogged >= 0 && data.workoutsLogged <= 1000
+        && data.workoutDays is list && data.workoutDays.size() <= 90
+        && (data.workoutDays.size() == 0 || data.workoutDays[0] is string)
+        && data.totalVolume is number && data.totalVolume >= 0 && data.totalVolume <= 50000000
+        && data.baselineLift is number && data.baselineLift >= 0 && data.baselineLift <= 1000
+        && data.bestLift is number && data.bestLift >= 0 && data.bestLift <= 1000
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompetitionScoreLog(data) {
+      return data.keys().hasAll([
+          'userId', 'competitionId', 'workoutId', 'deltaScore',
+          'workoutVolume', 'workoutDayKey', 'bestExerciseWeight', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'competitionId', 'workoutId', 'deltaScore',
+          'workoutVolume', 'workoutDayKey', 'bestExerciseWeight', 'createdAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.competitionId)
+        && isValidId(data.workoutId)
+        && data.deltaScore is number && data.deltaScore >= 0 && data.deltaScore <= 250000
+        && data.workoutVolume is number && data.workoutVolume >= 0 && data.workoutVolume <= 250000
+        && data.workoutDayKey is string && data.workoutDayKey.size() == 10 && data.workoutDayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.bestExerciseWeight is number && data.bestExerciseWeight >= 0 && data.bestExerciseWeight <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompetitionInvite(data) {
+      return data.keys().hasAll([
+          'competitionId', 'competitionTitle', 'competitionType',
+          'fromUid', 'fromUsername', 'toUid', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'competitionId', 'competitionTitle', 'competitionType',
+          'fromUid', 'fromUsername', 'toUid', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.competitionId)
+        && data.competitionTitle is string && data.competitionTitle.size() >= 3 && data.competitionTitle.size() <= 80
+        && data.competitionType in ['consistency', 'workouts', 'strength', 'volume', 'weekly', 'monthly']
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.fromUsername is string && data.fromUsername.size() >= 3 && data.fromUsername.size() <= 24
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'recipientUid', 'senderUid', 'senderUsername', 'type',
+          'title', 'body', 'relatedId', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientUid', 'senderUid', 'senderUsername', 'type',
+          'title', 'body', 'relatedId', 'read', 'createdAt'
+        ])
+        && isValidId(data.recipientUid)
+        && data.senderUid == request.auth.uid
+        && isValidId(data.senderUid)
+        && data.senderUsername is string && data.senderUsername.size() <= 24
+        && data.type in [
+          'friend_request', 'friend_accepted', 'competition_invite',
+          'competition_starting', 'competition_result', 'friend_workout',
+          'achievement', 'personal_record'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 300
+        && data.relatedId is string && data.relatedId.size() <= 128
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHealthMetric(data) {
+      return data.keys().hasAll([
+          'userId', 'dayKey', 'steps', 'restingHeartRate', 'activeCalories', 'source', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dayKey', 'steps', 'restingHeartRate', 'activeCalories', 'source', 'description', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.steps is number && data.steps >= 0 && data.steps <= 200000
+        && data.restingHeartRate is number && data.restingHeartRate >= 0 && data.restingHeartRate <= 220
+        && data.activeCalories is number && data.activeCalories >= 0 && data.activeCalories <= 25000
+        && data.source in ['google_fit', 'apple_health', 'manual']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+
+    // 1. Private User Account & Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'usernameLower', 'displayName', 'bio', 'avatarUrl',
+          'fitnessGoal', 'experienceLevel', 'weightUnit', 'defaultRestSeconds',
+          'isPublicProfile', 'shareWorkoutsDefault', 'showOnGlobalLeaderboard',
+          'notifyFriendRequests', 'notifyCompetitions', 'notifyAchievements',
+          'profileCompleted', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId);
+
+      match /personalRecords/{exerciseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(exerciseId)
+          && isValidPersonalRecord(incoming())
+          && incoming().exerciseId == exerciseId
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(exerciseId)
+          && isValidPersonalRecord(incoming())
+          && incoming().userId == existing().userId
+          && incoming().exerciseId == existing().exerciseId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'exerciseName', 'maxWeight', 'bestReps', 'bestVolume', 'estimated1RM', 'workoutId', 'description', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+      }
+
+      match /customExercises/{exerciseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(exerciseId)
+          && isValidCustomExercise(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+      }
+
+      match /achievements/{achievementId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(achievementId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(achievementId)
+          && isValidUserAchievement(incoming())
+          && incoming().achievementId == achievementId
+          && incoming().unlockedAt == request.time;
+        allow update: if false;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(achievementId);
+      }
+
+      match /healthMetrics/{dayKey} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(dayKey);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(dayKey)
+          && isValidHealthMetric(incoming())
+          && incoming().dayKey == dayKey
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(dayKey)
+          && isValidHealthMetric(incoming())
+          && incoming().userId == existing().userId
+          && incoming().dayKey == existing().dayKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'steps', 'restingHeartRate', 'activeCalories', 'source', 'description', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(dayKey);
+      }
+    }
+
+    // 2. Public Profiles (No PII)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId)
+        && (
+          existing().isPublic == true
+          || existing().uid == request.auth.uid
+          || exists(/databases/$(database)/documents/friendships/$(request.auth.uid < userId ? request.auth.uid + '_' + userId : userId + '_' + request.auth.uid))
+        );
+      allow list: if isSignedIn()
+        && (existing().isPublic == true || existing().uid == request.auth.uid);
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'usernameLower', 'displayName', 'bio', 'avatarUrl',
+          'fitnessGoal', 'experienceLevel', 'isPublic', 'showOnGlobalLeaderboard',
+          'totalWorkouts', 'totalVolume', 'totalDurationSeconds', 'currentStreak',
+          'longestStreak', 'xp', 'level', 'weeklyWorkouts', 'weeklyVolume',
+          'monthlyWorkouts', 'monthlyVolume', 'badgesCount', 'lastWorkoutDay',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId);
+    }
+
+    // 3. Unique Username Registry
+    match /usernames/{usernameLower} {
+      allow get: if isSignedIn() && isValidId(usernameLower);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(usernameLower)
+        && isValidUsernameClaim(incoming())
+        && !exists(/databases/$(database)/documents/usernames/$(usernameLower))
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(usernameLower)
+        && existing().uid == request.auth.uid;
+    }
+
+    // 4. Workouts
+    match /workouts/{workoutId} {
+      allow get: if isSignedIn() && isValidId(workoutId)
+        && (existing().userId == request.auth.uid || existing().isPublic == true);
+      allow list: if isSignedIn()
+        && (existing().userId == request.auth.uid || existing().isPublic == true);
+      allow create: if isVerified() && isValidId(workoutId)
+        && isValidWorkoutSession(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(workoutId)
+        && isValidWorkoutSession(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'description', 'isPublic']);
+      allow delete: if isVerified() && isValidId(workoutId)
+        && existing().userId == request.auth.uid;
+    }
+
+    // 5. Workout Routines / Templates
+    match /routines/{routineId} {
+      allow get: if isSignedIn() && isValidId(routineId)
+        && existing().userId == request.auth.uid;
+      allow list: if isSignedIn()
+        && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(routineId)
+        && isValidWorkoutRoutine(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(routineId)
+        && isValidWorkoutRoutine(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'targetMuscles', 'exercises', 'estimatedMinutes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(routineId)
+        && existing().userId == request.auth.uid;
+    }
+
+    // 6. Friend Requests
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(requestId)
+        && isValidFriendRequest(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(requestId)
+        && isValidFriendRequest(incoming())
+        && existing().status == 'pending'
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (existing().toUid == request.auth.uid && incoming().status in ['accepted', 'declined'])
+          || (existing().fromUid == request.auth.uid && incoming().status == 'declined')
+        );
+      allow delete: if isVerified() && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // 7. Friendships
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId)
+        && request.auth.uid in existing().users;
+      allow list: if isSignedIn()
+        && request.auth.uid in existing().users;
+      allow create: if isVerified() && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && request.auth.uid in incoming().users
+        && incoming().createdAt == request.time
+        && (
+          exists(/databases/$(database)/documents/friendRequests/$(incoming().userA + '_' + incoming().userB))
+          || exists(/databases/$(database)/documents/friendRequests/$(incoming().userB + '_' + incoming().userA))
+        );
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(friendshipId)
+        && request.auth.uid in existing().users;
+    }
+
+    // 8. Social Activity Posts + Likes + Comments
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId)
+        && (existing().visibility == 'public' || existing().userId == request.auth.uid || existing().visibility == 'friends');
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || existing().userId == request.auth.uid || existing().visibility == 'friends');
+      allow create: if isVerified() && isValidId(postId)
+        && isValidActivityPost(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/workouts/$(incoming().workoutId));
+      allow update: if isVerified() && isValidId(postId)
+        && isValidActivityPost(incoming())
+        && incoming().userId == existing().userId
+        && incoming().workoutId == existing().workoutId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Author edits caption/description/visibility
+          (existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'description', 'visibility', 'updatedAt']))
+          // Action: Like toggle counter sync
+          || (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (incoming().likesCount == existing().likesCount + 1
+                && existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+              || (incoming().likesCount == existing().likesCount - 1
+                && existing().likesCount >= 1
+                && !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+            ))
+          // Action: Comment counter increment
+          || (incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+            && incoming().commentsCount == existing().commentsCount + 1)
+        );
+      allow delete: if isVerified() && isValidId(postId)
+        && existing().userId == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(userId)
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow list: if isSignedIn() && existing().userId is string;
+        allow create: if isVerified() && isValidId(postId) && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidPostLike(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/posts/$(postId))
+          && getAfter(/databases/$(database)/documents/posts/$(postId)).data.likesCount
+             == get(/databases/$(database)/documents/posts/$(postId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(postId) && isValidId(userId)
+          && userId == request.auth.uid
+          && exists(/databases/$(database)/documents/posts/$(postId));
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId)
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow list: if isSignedIn() && existing().userId is string;
+        allow create: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && isValidPostComment(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/posts/$(postId))
+          && getAfter(/databases/$(database)/documents/posts/$(postId)).data.commentsCount
+             == get(/databases/$(database)/documents/posts/$(postId)).data.commentsCount + 1;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+
+    // 9. Competitions + Master Gate Participants + Immutable ScoreLogs
+    match /competitions/{competitionId} {
+      allow get: if isSignedIn() && isValidId(competitionId)
+        && (
+          existing().visibility == 'public'
+          || existing().creatorId == request.auth.uid
+          || exists(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid))
+          || exists(/databases/$(database)/documents/competitionInvites/$(competitionId + '_' + request.auth.uid))
+        );
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || existing().creatorId == request.auth.uid);
+      allow create: if isVerified() && isValidId(competitionId)
+        && isValidCompetition(incoming())
+        && incoming().creatorId == request.auth.uid
+        && incoming().participantCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(competitionId)
+        && isValidCompetition(incoming())
+        && existing().status != 'completed'
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Creator edits competition metadata
+          (existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'rulesSummary', 'status', 'updatedAt']))
+          // Action: Participant joins or leaves
+          || (incoming().diff(existing()).affectedKeys().hasOnly(['participantCount', 'updatedAt'])
+            && (
+              (incoming().participantCount == existing().participantCount + 1
+                && incoming().participantCount <= existing().maxParticipants
+                && existsAfter(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid)))
+              || (incoming().participantCount == existing().participantCount - 1
+                && incoming().participantCount >= 0
+                && !existsAfter(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid)))
+            ))
+        );
+      allow delete: if isVerified() && isValidId(competitionId)
+        && existing().creatorId == request.auth.uid;
+
+      // Master Gate Subcollection: Participants
+      match /participants/{userId} {
+        allow get: if isSignedIn() && isValidId(competitionId) && isValidId(userId)
+          && exists(/databases/$(database)/documents/competitions/$(competitionId));
+        allow list: if isSignedIn() && existing().competitionId == competitionId;
+        allow create: if isVerified() && isValidId(competitionId) && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidCompetitionParticipant(incoming())
+          && incoming().competitionId == competitionId
+          && incoming().score == 0
+          && incoming().workoutsLogged == 0
+          && incoming().totalVolume == 0
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/competitions/$(competitionId))
+          && getAfter(/databases/$(database)/documents/competitions/$(competitionId)).data.status != 'completed'
+          && (
+            getAfter(/databases/$(database)/documents/competitions/$(competitionId)).data.visibility == 'public'
+            || getAfter(/databases/$(database)/documents/competitions/$(competitionId)).data.creatorId == request.auth.uid
+            || exists(/databases/$(database)/documents/competitionInvites/$(competitionId + '_' + request.auth.uid))
+          );
+        allow update: if isVerified() && isValidId(competitionId) && isValidId(userId)
+          && userId == request.auth.uid
+          && isValidCompetitionParticipant(incoming())
+          && incoming().userId == existing().userId
+          && incoming().competitionId == existing().competitionId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/competitions/$(competitionId))
+          && get(/databases/$(database)/documents/competitions/$(competitionId)).data.status != 'completed'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'score', 'workoutsLogged', 'workoutDays', 'totalVolume', 'bestLift', 'baselineLift', 'updatedAt'
+          ])
+          && incoming().score >= existing().score
+          && incoming().workoutsLogged >= existing().workoutsLogged
+          && incoming().totalVolume >= existing().totalVolume;
+        allow delete: if isVerified() && isValidId(competitionId) && isValidId(userId)
+          && userId == request.auth.uid
+          && exists(/databases/$(database)/documents/competitions/$(competitionId));
+      }
+
+      // Immutable Anti-Cheat Score Log (1 log per workoutId)
+      match /scoreLogs/{workoutId} {
+        allow get: if isSignedIn() && isValidId(competitionId) && isValidId(workoutId)
+          && exists(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid));
+        allow list: if isSignedIn() && existing().competitionId == competitionId
+          && exists(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid));
+        allow create: if isVerified() && isValidId(competitionId) && isValidId(workoutId)
+          && isValidCompetitionScoreLog(incoming())
+          && incoming().competitionId == competitionId
+          && incoming().workoutId == workoutId
+          && incoming().createdAt == request.time
+          && !exists(/databases/$(database)/documents/competitions/$(competitionId)/scoreLogs/$(workoutId))
+          && exists(/databases/$(database)/documents/competitions/$(competitionId)/participants/$(request.auth.uid))
+          && exists(/databases/$(database)/documents/workouts/$(workoutId))
+          && get(/databases/$(database)/documents/workouts/$(workoutId)).data.userId == request.auth.uid
+          && incoming().workoutVolume == get(/databases/$(database)/documents/workouts/$(workoutId)).data.totalVolume
+          && incoming().workoutDayKey == get(/databases/$(database)/documents/workouts/$(workoutId)).data.dayKey;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // 10. Competition Invitations
+    match /competitionInvites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(inviteId)
+        && isValidCompetitionInvite(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/competitions/$(incoming().competitionId))
+        && get(/databases/$(database)/documents/competitions/$(incoming().competitionId)).data.creatorId == request.auth.uid;
+      allow update: if isVerified() && isValidId(inviteId)
+        && isValidCompetitionInvite(incoming())
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().competitionId == existing().competitionId
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().status in ['accepted', 'declined'];
+      allow delete: if isVerified() && isValidId(inviteId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // 11. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId)
+        && existing().recipientUid == request.auth.uid;
+      allow list: if isSignedIn()
+        && existing().recipientUid == request.auth.uid;
+      allow create: if isVerified() && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && existing().recipientUid == request.auth.uid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isVerified() && isValidId(notificationId)
+        && existing().recipientUid == request.auth.uid;
+    }
+  }
+}
